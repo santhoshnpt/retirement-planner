@@ -96,7 +96,7 @@
       <div class="card"><div class="metric-label">Current investments</div><div class="metric" id="totalNow">$0</div><div class="sub">Across entered accounts</div></div>
       <div class="card"><div class="metric-label">Projected at retirement</div><div class="metric" id="atRetirement">$0</div><div class="sub" id="retireAgeLabel">At target retirement age</div></div>
       <div class="card"><div class="metric-label">Years until retirement</div><div class="metric" id="yearsLeft">0</div><div class="sub">Based on current age</div></div>
-      <div class="card"><div class="metric-label">Estimated annual income</div><div class="metric" id="incomeEstimate">$0</div><div class="sub">Portfolio withdrawal + Social Security</div></div>
+      <div class="card"><div class="metric-label">Estimated annual income</div><div class="metric" id="incomeEstimate">$0</div><div class="sub">In today's dollars, before taxes</div></div>
     </div>
     <div class="card">
       <div class="section-head"><h2>Investment allocation</h2><span class="small" id="allocationTotal"></span></div>
@@ -106,7 +106,7 @@
     <div class="card">
       <h2>Retirement outlook</h2>
       <canvas id="growthChart" role="img" aria-label="Projected investment balance chart"></canvas>
-      <div class="small">Illustrative projection in future dollars. Assumes annual growth and contributions entered in Settings.</div>
+      <div class="small">Illustrative projection in future dollars. Assumes annual growth and contributions entered on the Projection tab.</div>
     </div>
     <div class="callout">This is an educational planning tool, not tax, investment or legal advice. Projections are estimates, not guarantees. Your entries are stored in this browser using local storage.</div>
   </section>
@@ -137,7 +137,7 @@
         <div class="field"><label for="annualReturn">Annual investment return (%)</label><input id="annualReturn" type="number" min="-20" max="30" step=".1"></div>
         <div class="field"><label for="annualContribution">Annual contributions ($)</label><input id="annualContribution" type="number" min="0" step="100"></div>
         <div class="field"><label for="inflation">Inflation (%)</label><input id="inflation" type="number" min="0" max="20" step=".1"></div>
-        <div class="field"><label for="retirementSpending">Annual retirement spending ($)</label><input id="retirementSpending" type="number" min="0" step="500"></div>
+        <div class="field"><label for="retirementSpending">Annual retirement spending (today's $)</label><input id="retirementSpending" type="number" min="0" step="500"></div>
       </div>
       <div class="actions"><button class="btn" id="updateProjection">Update projection</button></div>
       <p class="hint">The return assumption is nominal (before inflation). Contributions are assumed to occur at year-end until retirement. Taxes and fees are not modeled in this first version.</p>
@@ -153,18 +153,19 @@
       <h2>Retirement income assumptions</h2>
       <div class="field-grid">
         <div class="field"><label for="withdrawalRate">Initial withdrawal rate (%)</label><input id="withdrawalRate" type="number" min="0" max="15" step=".1"></div>
-        <div class="field"><label for="socialSecurity">Annual Social Security ($)</label><input id="socialSecurity" type="number" min="0" step="500"></div>
+        <div class="field"><label for="socialSecurity">Annual Social Security (today's $)</label><input id="socialSecurity" type="number" min="0" step="500"></div>
         <div class="field"><label for="ssStartAge">Social Security start age</label><input id="ssStartAge" type="number" min="62" max="70" step="1"></div>
+        <div class="field"><label for="incomeInflation">Inflation (%)</label><input id="incomeInflation" type="number" min="0" max="20" step=".1"></div>
       </div>
       <div class="actions"><button class="btn" id="updateIncome">Update income estimate</button></div>
     </div>
     <div class="grid">
-      <div class="card"><div class="metric-label">Portfolio withdrawal</div><div class="metric" id="portfolioIncome">$0</div><div class="sub">First-year estimate</div></div>
+      <div class="card"><div class="metric-label">Portfolio withdrawal</div><div class="metric" id="portfolioIncome">$0</div><div class="sub" id="portfolioFuture">First-year estimate</div></div>
       <div class="card"><div class="metric-label">Social Security</div><div class="metric" id="ssIncome">$0</div><div class="sub" id="ssStatus">Based on selected start age</div></div>
-      <div class="card"><div class="metric-label">Total annual income</div><div class="metric" id="totalIncome">$0</div><div class="sub">Before taxes</div></div>
-      <div class="card"><div class="metric-label">Spending gap / surplus</div><div class="metric" id="incomeGap">$0</div><div class="sub">Compared with spending assumption</div></div>
+      <div class="card"><div class="metric-label">Total annual income</div><div class="metric" id="totalIncome">$0</div><div class="sub" id="totalFuture">Before taxes</div></div>
+      <div class="card"><div class="metric-label">Spending gap / surplus</div><div class="metric" id="incomeGap">$0</div><div class="sub" id="gapNote">Compared with spending assumption</div></div>
     </div>
-    <div class="callout">The withdrawal rate is a user-selected assumption, not a guaranteed safe rate. Social Security is entered manually; this version does not calculate benefits from earnings records.</div>
+    <div class="callout">Income, spending and the gap are shown in today's dollars. Social Security is assumed to rise with inflation. The withdrawal rate is a user-selected assumption, not a guaranteed safe rate. Social Security is entered manually; this version does not calculate benefits from earnings records.</div>
   </section>
 
   <div class="foot">Version 1.0 · Data stays in this browser unless you clear browser data. Avoid using a shared device. This tool uses simplified annual calculations and does not account for investment volatility, taxes, Medicare, required minimum distributions, account-specific contribution limits or sequence-of-returns risk.</div>
@@ -174,7 +175,7 @@
 (() => {
   const KEY = "retirementPlannerV1";
   const defaults = {
-    balances: {401k:250000, roth:100000, hsa:11000, brokerage:50000, other:0},
+    balances: {"401k":250000, roth:100000, hsa:11000, brokerage:50000, other:0},
     currentAge: 48, retirementAge: 60, annualReturn: 6, annualContribution: 12000,
     inflation: 2.5, retirementSpending: 40000, withdrawalRate: 4,
     socialSecurity: 24000, ssStartAge: 67
@@ -227,6 +228,7 @@
   }
   function fillAssumptions() {
     ["currentAge","retirementAge","annualReturn","annualContribution","inflation","retirementSpending","withdrawalRate","socialSecurity","ssStartAge"].forEach(id => $(id).value=state[id]);
+    $("incomeInflation").value=state.inflation;
   }
   function projection() {
     const years = Math.max(0,state.retirementAge-state.currentAge);
@@ -269,18 +271,22 @@
     $("totalNow").textContent=money(total);
     $("atRetirement").textContent=money(final);
     $("yearsLeft").textContent=years;
-    $("retireAgeLabel").textContent="At age "+state.retirementAge;
-    $("incomeEstimate").textContent=money(final*state.withdrawalRate/100+(state.retirementAge>=state.ssStartAge?state.socialSecurity:0));
+    const factor=Math.pow(1+state.inflation/100,years), real=rows[rows.length-1].real;
+    $("retireAgeLabel").textContent="At age "+state.retirementAge+" · "+money(real)+" in today's dollars";
     const entries=accountInfo.map(([key,name],i)=>({key,name,value:state.balances[key]||0,color:colors[i]}));
     $("allocationBar").innerHTML=entries.map(e=>`<span style="width:${total?e.value/total*100:0}%;background:${e.color}"></span>`).join("");
     $("allocationLegend").innerHTML=entries.map(e=>`<span><i class="dot" style="background:${e.color}"></i>${e.name}: ${total?(e.value/total*100).toFixed(1):"0.0"}%</span>`).join("");
     $("allocationTotal").textContent=money(total);
     $("accountMix").innerHTML=entries.map(e=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px"><span><i class="dot" style="background:${e.color}"></i>${e.name}</span><strong>${money(e.value)}</strong></div>`).join("");
     $("projectionRows").innerHTML=rows.map(row=>`<tr><td>${row.age}</td><td>${money(row.start)}</td><td>${money(row.contrib)}</td><td>${money(row.growth)}</td><td><strong>${money(row.end)}</strong></td><td>${money(row.real)}</td></tr>`).join("");
-    const portfolio=final*state.withdrawalRate/100, ss=state.retirementAge>=state.ssStartAge?state.socialSecurity:0;
+    const portfolio=real*state.withdrawalRate/100, ss=state.retirementAge>=state.ssStartAge?state.socialSecurity:0;
     $("portfolioIncome").textContent=money(portfolio);$("ssIncome").textContent=money(ss);
     $("ssStatus").textContent=ss?"Included at retirement age "+state.retirementAge:"Not included before age "+state.ssStartAge;
     $("totalIncome").textContent=money(portfolio+ss);
+    $("incomeEstimate").textContent=money(portfolio+ss);
+    $("portfolioFuture").textContent="First year · "+money(portfolio*factor)+" in future dollars";
+    $("totalFuture").textContent="Before taxes · "+money((portfolio+ss)*factor)+" in future dollars";
+    $("gapNote").textContent="Spending at retirement: "+money(state.retirementSpending*factor)+" in future dollars";
     const gap=portfolio+ss-state.retirementSpending;
     $("incomeGap").textContent=(gap>=0?"+":"")+money(gap);
     $("incomeGap").className="metric "+(gap>=0?"positive":"negative");
@@ -296,8 +302,8 @@
   $("resetAccounts").addEventListener("click",()=>{
     if(confirm("Reset account balances to the original sample values?")){state.balances={...defaults.balances};saveState();renderAccountFields();render();}
   });
-  $("updateProjection").addEventListener("click",syncAndRender);
-  $("updateIncome").addEventListener("click",syncAndRender);
+  $("updateProjection").addEventListener("click",()=>{syncAndRender();fillAssumptions();});
+  $("updateIncome").addEventListener("click",()=>{$("inflation").value=$("incomeInflation").value;syncAndRender();fillAssumptions();});
   window.addEventListener("resize",()=>{if($("dashboard").classList.contains("active"))drawChart(projection());});
   fillAssumptions();renderAccountFields();render();
 })();
