@@ -234,8 +234,8 @@
     let balance = totalBalance(), rows = [];
     rows.push({age:state.currentAge,start:balance,contrib:0,growth:0,end:balance,real:balance});
     for(let y=1;y<=years;y++) {
-      const start=balance, contrib=Math.max(0,state.annualContribution), growth=(start+contrib)*r;
-      balance=Math.max(0,start+contrib+growth);
+      const start=balance, contrib=Math.max(0,state.annualContribution), growth=start*r;
+      balance=Math.max(0,start+growth+contrib);
       rows.push({age:state.currentAge+y,start,contrib,growth,end:balance,real:balance/Math.pow(1+inf,y)});
     }
     return rows;
