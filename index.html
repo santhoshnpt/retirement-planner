@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101827">
+  <meta name="description" content="Plan retirement account balances, investment growth, withdrawals and Social Security income in one private, browser-based tool.">
   <title>Retirement Planner</title>
   <style>
     :root {
       --bg:#f3f6fb; --card:#fff; --ink:#172235; --muted:#68758a;
       --line:#e3e9f1; --navy:#101827; --blue:#2864dc; --blue2:#eaf1ff;
-      --green:#14845b; --red:#c44747; --shadow:0 8px 26px rgba(24,42,70,.07);
+      --green:#14845b; --red:#c44747; --warn:#9a6410;
+      --shadow:0 8px 26px rgba(24,42,70,.07);
       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
     }
     * { box-sizing:border-box }
@@ -22,13 +24,13 @@
     .privacy { display:inline-flex; align-items:center; gap:6px; border:1px solid #496184; border-radius:20px; padding:6px 10px; font-size:11px; color:#e4edff; letter-spacing:0; text-transform:none }
     main { max-width:900px; margin:-13px auto 0; padding:0 15px }
     .tabs { display:flex; gap:7px; overflow:auto; padding:0 0 14px; scrollbar-width:none }
-    .tab { border:1px solid var(--line); background:white; color:var(--muted); padding:10px 14px; border-radius:22px; white-space:nowrap; font-weight:650; font-size:13px; cursor:pointer }
+    .tab { border:1px solid var(--line); background:white; color:var(--muted); padding:11px 14px; min-height:44px; border-radius:22px; white-space:nowrap; font-weight:650; font-size:13px; cursor:pointer; font-family:inherit }
     .tab.active { background:var(--blue); border-color:var(--blue); color:white }
     .panel { display:none } .panel.active { display:block }
     .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
     .card { background:var(--card); border:1px solid var(--line); border-radius:17px; padding:16px; box-shadow:var(--shadow); margin-bottom:12px; min-width:0 }
     .metric-label { color:var(--muted); font-size:12px; font-weight:650 }
-    .metric { font-size:25px; font-weight:780; letter-spacing:-.04em; margin-top:7px; overflow-wrap:anywhere }
+    .metric { font-size:25px; font-weight:780; letter-spacing:-.04em; margin-top:7px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
     .sub { color:var(--muted); font-size:12px; margin-top:4px }
     h2 { font-size:18px; margin:4px 0 13px; letter-spacing:-.02em }
     h3 { font-size:14px; margin:0 0 12px }
@@ -36,13 +38,20 @@
     .section-head h2 { margin:0 }
     .field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
     label { display:block; color:var(--muted); font-size:12px; font-weight:650; margin-bottom:6px }
-    input, select { width:100%; min-width:0; border:1px solid #d8e0eb; background:#fbfcfe; border-radius:10px; padding:12px 11px; color:var(--ink); font:inherit; font-size:15px; outline:none }
+    input, select { width:100%; min-width:0; border:1px solid #d8e0eb; background:#fbfcfe; border-radius:10px; padding:12px 11px; color:var(--ink); font:inherit; font-size:16px; outline:none }
     input:focus,select:focus { border-color:var(--blue); box-shadow:0 0 0 3px #2864dc18 }
     .field { min-width:0 }
-    .hint { color:var(--muted); font-size:11px; line-height:1.45; margin-top:6px }
-    .btn { border:0; background:var(--blue); color:white; padding:11px 15px; border-radius:11px; font-weight:700; font-size:13px; cursor:pointer }
+    .hint { color:var(--muted); font-size:12px; line-height:1.45; margin-top:6px }
+    .status { font-size:12px; line-height:1.4; margin:8px 0 0 }
+    .status.ok { color:var(--green) }
+    .status.warn { color:var(--warn) }
+    .status.error { color:var(--red) }
+    [hidden] { display:none !important }
+    .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
+    .btn { border:0; background:var(--blue); color:white; padding:11px 15px; min-height:42px; border-radius:11px; font-weight:700; font-size:13px; cursor:pointer; font-family:inherit }
     .btn.secondary { background:var(--blue2); color:var(--blue) }
     .btn.ghost { background:#f1f4f8; color:#34445b }
+    .btn:focus-visible, .tab:focus-visible { outline:3px solid rgba(40,100,220,.55); outline-offset:2px }
     .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }
     .account-row { display:grid; grid-template-columns:1fr 145px; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line) }
     .account-row:last-child { border-bottom:0 }
@@ -55,27 +64,44 @@
     .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px }
     canvas { width:100%; height:230px; display:block }
     .table-wrap { overflow-x:auto }
-    table { width:100%; border-collapse:collapse; font-size:12px; min-width:500px }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:500px; font-variant-numeric:tabular-nums }
+    caption { text-align:left }
     th,td { text-align:right; padding:10px 8px; border-bottom:1px solid var(--line); white-space:nowrap }
     th:first-child,td:first-child { text-align:left }
     th { color:var(--muted); font-weight:700 }
+    tbody tr.exhausted { background:#fff2f2 }
     .callout { background:#edf5ff; border:1px solid #d8e7ff; padding:12px 13px; border-radius:12px; color:#315078; font-size:12px; line-height:1.5 }
     .positive { color:var(--green) } .negative { color:var(--red) }
     .foot { color:var(--muted); font-size:11px; line-height:1.5; padding:14px 3px }
-    .small { font-size:11px; color:var(--muted) }
+    .small { font-size:12px; color:var(--muted) }
+    .noscript { max-width:900px; margin:15px auto; padding:12px 15px; background:#fff2f2; border:1px solid #eec0c0; border-radius:12px; color:#7a2b2b; font-size:14px }
     @media(min-width:650px) {
       header { padding:30px 25px 38px } h1 { font-size:34px }
       main { padding:0 22px } .wrap { padding:0 22px }
       .grid { grid-template-columns:repeat(4,minmax(0,1fr)) }
       .field-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
     }
+    @media(max-width:560px) {
+      .grid, .field-grid { grid-template-columns:1fr }
+      .metric { font-size:22px }
+      .tab { padding:11px 13px }
+    }
     @media(max-width:380px) {
       .grid { gap:8px } .card { padding:13px } .metric { font-size:21px }
       .account-row { grid-template-columns:1fr 125px }
     }
+    @media print {
+      .tabs, .actions, .no-print, #importFile { display:none !important }
+      .panel { display:block !important; margin-top:15px }
+      body { background:white }
+      .card { box-shadow:none; break-inside:avoid }
+      .table-wrap { overflow:visible }
+      table { min-width:0; font-size:10px }
+    }
   </style>
 </head>
 <body>
+<noscript><div class="noscript">This planner requires JavaScript. Enable JavaScript to use it.</div></noscript>
 <header>
   <div class="wrap">
     <div class="topline"><span>Personal finance workspace</span><span class="privacy">● Private to this browser</span></div>
@@ -85,79 +111,130 @@
 </header>
 <main>
   <nav class="tabs" aria-label="Planner sections">
-    <button class="tab active" data-tab="dashboard">Overview</button>
-    <button class="tab" data-tab="accounts">Accounts</button>
-    <button class="tab" data-tab="projection">Projection</button>
-    <button class="tab" data-tab="income">Income</button>
+    <button class="tab active" id="tab-dashboard" data-tab="dashboard" role="tab" aria-selected="true" aria-controls="dashboard" tabindex="0">Overview</button>
+    <button class="tab" id="tab-accounts" data-tab="accounts" role="tab" aria-selected="false" aria-controls="accounts" tabindex="-1">Accounts</button>
+    <button class="tab" id="tab-projection" data-tab="projection" role="tab" aria-selected="false" aria-controls="projection" tabindex="-1">Projection</button>
+    <button class="tab" id="tab-retirement" data-tab="retirement" role="tab" aria-selected="false" aria-controls="retirement" tabindex="-1">Retirement</button>
+    <button class="tab" id="tab-income" data-tab="income" role="tab" aria-selected="false" aria-controls="income" tabindex="-1">Income</button>
   </nav>
 
-  <section id="dashboard" class="panel active">
+  <section id="dashboard" class="panel active" role="tabpanel" aria-labelledby="tab-dashboard">
     <div class="grid">
       <div class="card"><div class="metric-label">Current investments</div><div class="metric" id="totalNow">$0</div><div class="sub">Across entered accounts</div></div>
       <div class="card"><div class="metric-label">Projected at retirement</div><div class="metric" id="atRetirement">$0</div><div class="sub" id="retireAgeLabel">At target retirement age</div></div>
       <div class="card"><div class="metric-label">Years until retirement</div><div class="metric" id="yearsLeft">0</div><div class="sub">Based on current age</div></div>
-      <div class="card"><div class="metric-label">Estimated annual income</div><div class="metric" id="incomeEstimate">$0</div><div class="sub">In today's dollars, before taxes</div></div>
+      <div class="card"><div class="metric-label">Retirement income (first year)</div><div class="metric" id="incomeEstimate">$0</div><div class="sub">At retirement, in today's dollars, before taxes</div></div>
     </div>
     <div class="card">
-      <div class="section-head"><h2>Investment allocation</h2><span class="small" id="allocationTotal"></span></div>
+      <div class="section-head"><h2>Account mix</h2><span class="small" id="allocationTotal"></span></div>
       <div class="bar" id="allocationBar"></div>
       <div class="legend" id="allocationLegend"></div>
     </div>
     <div class="card">
       <h2>Retirement outlook</h2>
-      <canvas id="growthChart" role="img" aria-label="Projected investment balance chart"></canvas>
-      <div class="small">Illustrative projection in future dollars. Assumes annual growth and contributions entered on the Projection tab.</div>
+      <canvas id="growthChart" role="img" aria-label="Projected investment balance chart">Your browser does not support canvas. See the projection tables for yearly values.</canvas>
+      <div class="small">Illustrative projection in future dollars through age 95 (or retirement, if later). Includes pre-retirement contributions and retirement withdrawals. Assumes annual growth and the assumptions entered on the Projection tab.</div>
     </div>
-    <div class="callout">This is an educational planning tool, not tax, investment or legal advice. Projections are estimates, not guarantees. Your entries are stored in this browser using local storage.</div>
+    <div class="callout">This is an educational planning tool, not tax, investment or legal advice. Projections are estimates, not guarantees. Your entries are stored in this browser using local storage; export a backup if you want to keep them.</div>
   </section>
 
-  <section id="accounts" class="panel">
+  <section id="accounts" class="panel" role="tabpanel" aria-labelledby="tab-accounts">
     <div class="card">
       <h2>Investment account balances</h2>
       <p class="small">Enter your current balances. Use 0 for accounts you do not have.</p>
       <div id="accountFields"></div>
       <div class="actions">
-        <button class="btn" id="saveAccounts">Save balances</button>
-        <button class="btn ghost" id="resetAccounts">Reset balances to zero</button>
+        <button type="button" class="btn" id="saveAccounts">Save balances</button>
+        <button type="button" class="btn ghost" id="resetAccounts">Reset balances to zero</button>
       </div>
-      <p class="hint">Balances are saved only in this browser on this device. They are not sent to GitHub or a server.</p>
+      <p class="hint">Balances are saved only in this browser on this device. They are not sent to GitHub or a server. Changes are saved when you leave a field.</p>
+      <p class="status" id="accountStatus" role="status" hidden></p>
     </div>
     <div class="card">
       <h2>Account mix</h2>
       <div id="accountMix"></div>
     </div>
+    <div class="card">
+      <h2>Data &amp; backup</h2>
+      <p class="small">Your data lives in this browser. Export a backup periodically, especially before clearing browser data or using a shared device.</p>
+      <div class="actions">
+        <button type="button" class="btn secondary" id="exportData">Export backup</button>
+        <button type="button" class="btn ghost" id="importData">Import backup</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <button type="button" class="btn ghost" id="loadExample">Load example</button>
+        <button type="button" class="btn ghost" id="resetAll">Reset all</button>
+      </div>
+      <p class="status" id="accountStatusBackup" role="status" hidden></p>
+    </div>
   </section>
 
-  <section id="projection" class="panel">
+  <section id="projection" class="panel" role="tabpanel" aria-labelledby="tab-projection">
     <div class="card">
       <h2>Projection assumptions</h2>
       <div class="field-grid">
         <div class="field"><label for="currentAge">Current age</label><input id="currentAge" type="number" min="18" max="100" step="1"></div>
         <div class="field"><label for="retirementAge">Retirement age</label><input id="retirementAge" type="number" min="18" max="100" step="1"></div>
         <div class="field"><label for="annualReturn">Annual investment return (%)</label><input id="annualReturn" type="number" min="-20" max="30" step=".1"></div>
-        <div class="field"><label for="annualContribution">Annual contributions ($)</label><input id="annualContribution" type="number" min="0" step="100"></div>
+        <div class="field"><label for="annualContribution">Annual contributions (today's $)</label><input id="annualContribution" type="number" min="0" step="100"></div>
         <div class="field"><label for="inflation">Inflation (%)</label><input id="inflation" type="number" min="0" max="20" step=".1"></div>
         <div class="field"><label for="retirementSpending">Annual retirement spending (today's $)</label><input id="retirementSpending" type="number" min="0" step="500"></div>
       </div>
-      <div class="actions"><button class="btn" id="updateProjection">Update projection</button></div>
-      <p class="hint">The return assumption is nominal (before inflation). Contributions are assumed to occur at year-end until retirement. Taxes and fees are not modeled in this first version.</p>
+      <div class="actions">
+        <button type="button" class="btn" id="updateProjection">Update projection</button>
+        <button type="button" class="btn ghost" id="goRetirement">Open retirement plan</button>
+      </div>
+      <p class="hint">The return assumption is nominal (before inflation). Contributions are in today's dollars and rise with inflation, and are assumed to occur at year-end. The retirement plan runs through age 95, or your retirement age if later. Taxes, fees, required minimum distributions and account-specific contribution limits are not modeled.</p>
+      <p class="status" id="projectionStatus" role="status" hidden></p>
     </div>
     <div class="card">
       <h2>Year-by-year projection</h2>
-      <div class="table-wrap"><table><thead><tr><th>Age</th><th>Start balance</th><th>Contributions</th><th>Growth</th><th>End balance</th><th>Today's dollars</th></tr></thead><tbody id="projectionRows"></tbody></table></div>
+      <div class="table-wrap"><table>
+        <caption class="visually-hidden">Year-by-year pre-retirement projection</caption>
+        <thead><tr>
+          <th scope="col">Age</th><th scope="col">Start balance</th><th scope="col">Contributions</th><th scope="col">Growth</th><th scope="col">End balance</th><th scope="col">Today's dollars</th>
+        </tr></thead>
+        <tbody id="projectionRows"></tbody>
+      </table></div>
+      <p class="hint">The final row's end balance is the amount at your retirement age. The Retirement tab continues from that point.</p>
     </div>
   </section>
 
-  <section id="income" class="panel">
+  <section id="retirement" class="panel" role="tabpanel" aria-labelledby="tab-retirement">
+    <div class="card">
+      <h2>Retirement drawdown</h2>
+      <p class="small">This extends the projection from retirement through age 95, or your retirement age if later. Spending and Social Security are in today's dollars and rise with inflation. The portfolio is drawn down only as needed. If it is exhausted, the unfunded amount is shown. The Income tab applies your chosen withdrawal rate; this tab uses your actual spending and benefit amounts.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="metric-label">Portfolio at retirement</div><div class="metric" id="retAtRetirement">$0</div><div class="sub" id="retAtRetirementSub"></div></div>
+      <div class="card"><div class="metric-label">First-year retirement income</div><div class="metric" id="retFirstIncome">$0</div><div class="sub" id="retFirstIncomeSub"></div></div>
+      <div class="card"><div class="metric-label">Income at <span id="retLastAge">95</span></div><div class="metric" id="retLastIncome">$0</div><div class="sub" id="retLastIncomeSub"></div></div>
+      <div class="card"><div class="metric-label">Funding outlook</div><div class="metric" id="retOutlook">—</div><div class="sub" id="retOutlookSub"></div></div>
+    </div>
+    <div class="card">
+      <h2>Year-by-year retirement projection</h2>
+      <div class="table-wrap"><table>
+        <caption class="visually-hidden">Year-by-year retirement drawdown projection</caption>
+        <thead><tr>
+          <th scope="col">Age</th><th scope="col">Start balance</th><th scope="col">Withdrawal</th><th scope="col">Social Security</th><th scope="col">Total income</th><th scope="col">Unfunded</th><th scope="col">End balance</th><th scope="col">Today's dollars</th>
+        </tr></thead>
+        <tbody id="retirementRows"></tbody>
+      </table></div>
+      <p class="hint">Dollar amounts are nominal except the final today's-dollars column. A withdrawal is shown only when needed; Social Security is included from the selected start age. The red row marks the first year the portfolio is exhausted and spending is not fully covered.</p>
+    </div>
+    <div class="callout">This is a deterministic estimate. It does not model investment volatility, sequence-of-returns risk, taxes, fees, Medicare, required minimum distributions or the taxation of Social Security. It is not a guarantee that the plan will last.</div>
+  </section>
+
+  <section id="income" class="panel" role="tabpanel" aria-labelledby="tab-income">
     <div class="card">
       <h2>Retirement income assumptions</h2>
       <div class="field-grid">
         <div class="field"><label for="withdrawalRate">Initial withdrawal rate (%)</label><input id="withdrawalRate" type="number" min="0" max="15" step=".1"></div>
         <div class="field"><label for="socialSecurity">Annual Social Security (today's $)</label><input id="socialSecurity" type="number" min="0" step="500"></div>
         <div class="field"><label for="ssStartAge">Social Security start age</label><input id="ssStartAge" type="number" min="62" max="70" step="1"></div>
-        <div class="field"><label for="incomeInflation">Inflation (%)</label><input id="incomeInflation" type="number" min="0" max="20" step=".1"></div>
       </div>
-      <div class="actions"><button class="btn" id="updateIncome">Update income estimate</button></div>
+      <div class="actions"><button type="button" class="btn" id="updateIncome">Update income estimate</button></div>
+      <p class="hint">Inflation is set on the Projection tab and applies here. The withdrawal rate is applied to the real retirement balance. Social Security is entered manually; this version does not calculate benefits from earnings records. Changing the start age does not change the entered benefit amount.</p>
+      <p class="status" id="incomeStatus" role="status" hidden></p>
     </div>
     <div class="grid">
       <div class="card"><div class="metric-label">Portfolio withdrawal</div><div class="metric" id="portfolioIncome">$0</div><div class="sub" id="portfolioFuture">First-year estimate</div></div>
@@ -168,144 +245,653 @@
     <div class="callout">Income, spending and the gap are shown in today's dollars. Social Security is assumed to rise with inflation. The withdrawal rate is a user-selected assumption, not a guaranteed safe rate. Social Security is entered manually; this version does not calculate benefits from earnings records.</div>
   </section>
 
-  <div class="foot">Version 1.0 · Data stays in this browser unless you clear browser data. Avoid using a shared device. This tool uses simplified annual calculations and does not account for investment volatility, taxes, Medicare, required minimum distributions, account-specific contribution limits or sequence-of-returns risk.</div>
+  <div class="foot">Version 1.1 · Data stays in this browser unless you clear browser data or clear site data. Export a backup to keep it. Avoid using a shared device. This tool uses simplified annual calculations and does not account for investment volatility, taxes, Medicare, required minimum distributions, account-specific contribution limits or sequence-of-returns risk.</div>
 </main>
 
 <script>
 (() => {
+  "use strict";
+
   const KEY = "retirementPlannerV1";
+  const PLAN_END_AGE = 95;
   const defaults = {
-    balances: {"401k":0, roth:0, hsa:0, brokerage:0, other:0},
-    currentAge: 48, retirementAge: 60, annualReturn: 6, annualContribution: 0,
-    inflation: 2.5, retirementSpending: 0, withdrawalRate: 4,
-    socialSecurity: 0, ssStartAge: 67
+    balances: { "401k": 0, roth: 0, hsa: 0, brokerage: 0, other: 0 },
+    currentAge: 48,
+    retirementAge: 60,
+    annualReturn: 6,
+    annualContribution: 0,
+    inflation: 2.5,
+    retirementSpending: 0,
+    withdrawalRate: 4,
+    socialSecurity: 0,
+    ssStartAge: 67
+  };
+  const example = {
+    balances: { "401k": 120000, roth: 40000, hsa: 8000, brokerage: 30000, other: 0 },
+    currentAge: 48,
+    retirementAge: 65,
+    annualReturn: 6,
+    annualContribution: 8000,
+    inflation: 2.5,
+    retirementSpending: 60000,
+    withdrawalRate: 4,
+    socialSecurity: 24000,
+    ssStartAge: 67
   };
   const accountInfo = [
-    ["401k","Traditional 401(k) / IRA","Tax-deferred"],
-    ["roth","Roth IRA","Qualified withdrawals may be tax-free"],
-    ["hsa","HSA","Tax treatment depends on qualified use"],
-    ["brokerage","Taxable brokerage","Taxable account"],
-    ["other","Other investments","Add other investable assets"]
+    ["401k", "Traditional 401(k) / IRA", "Tax-deferred"],
+    ["roth", "Roth IRA", "Qualified withdrawals may be tax-free"],
+    ["hsa", "HSA", "Tax treatment depends on qualified use"],
+    ["brokerage", "Taxable brokerage", "Taxable account"],
+    ["other", "Other investments", "Add other investable assets"]
   ];
-  let state = loadState();
+  const ACCOUNT_KEYS = accountInfo.map(([key]) => key);
+  const colors = ["#2864dc", "#18a477", "#e6a23c", "#8a63cf", "#8492a6"];
+  const ASSUMPTION_IDS = [
+    "currentAge", "retirementAge", "annualReturn", "annualContribution",
+    "inflation", "retirementSpending", "withdrawalRate", "socialSecurity", "ssStartAge"
+  ];
+  const FIELD_LABELS = {
+    currentAge: "Current age",
+    retirementAge: "Retirement age",
+    annualReturn: "Annual investment return",
+    annualContribution: "Annual contributions",
+    inflation: "Inflation",
+    retirementSpending: "Annual retirement spending",
+    withdrawalRate: "Initial withdrawal rate",
+    socialSecurity: "Annual Social Security",
+    ssStartAge: "Social Security start age"
+  };
+  const REQUIRED_FIELDS = new Set([
+    "currentAge", "retirementAge", "annualReturn", "inflation", "withdrawalRate", "ssStartAge"
+  ]);
 
+  const $ = id => document.getElementById(id);
+  const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const money = n => currency.format(Number.isFinite(n) ? n : 0);
+
+  function setStatus(id, message, tone) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = message || "";
+    el.className = "status" + (tone ? " " + tone : "");
+    el.hidden = !message;
+    if (message) el.setAttribute("role", tone === "error" ? "alert" : "status");
+  }
+
+  function sanitizeState(raw) {
+    const base = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const bounded = (value, min, max, fallback) => {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    };
+    const currentAge = Math.round(bounded(base.currentAge, 18, 100, defaults.currentAge));
+    const retirementAge = Math.max(currentAge, Math.round(bounded(base.retirementAge, 18, 100, defaults.retirementAge)));
+    const balances = {};
+    ACCOUNT_KEYS.forEach(key => {
+      const n = Number(base.balances && base.balances[key]);
+      balances[key] = Number.isFinite(n) && n > 0 ? n : 0;
+    });
+    return {
+      balances,
+      currentAge,
+      retirementAge,
+      annualReturn: bounded(base.annualReturn, -20, 30, defaults.annualReturn),
+      annualContribution: bounded(base.annualContribution, 0, Number.MAX_SAFE_INTEGER, 0),
+      inflation: bounded(base.inflation, 0, 20, defaults.inflation),
+      retirementSpending: bounded(base.retirementSpending, 0, Number.MAX_SAFE_INTEGER, 0),
+      withdrawalRate: bounded(base.withdrawalRate, 0, 15, defaults.withdrawalRate),
+      socialSecurity: bounded(base.socialSecurity, 0, Number.MAX_SAFE_INTEGER, 0),
+      ssStartAge: Math.round(bounded(base.ssStartAge, 62, 70, defaults.ssStartAge))
+    };
+  }
+
+  let storageError = false;
   function loadState() {
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY));
-      if (!saved) return structuredClone(defaults);
-      return {...defaults, ...saved, balances:{...defaults.balances,...(saved.balances||{})}};
-    } catch(e) { return structuredClone(defaults); }
+      return sanitizeState(JSON.parse(localStorage.getItem(KEY)));
+    } catch (e) {
+      storageError = true;
+      return sanitizeState(null);
+    }
   }
+
+  let state = loadState();
+  let lastModel = null;
+  let accountDirty = false;
+
   function saveState() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch(e) { alert("Could not save in this browser. Check available storage."); }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
-  const $ = id => document.getElementById(id);
-  const money = n => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number.isFinite(n)?n:0);
-  const num = id => Math.max(0, Number($(id).value) || 0);
-  const colors = ["#2864dc","#18a477","#e6a23c","#8a63cf","#8492a6"];
-  const totalBalance = () => Object.values(state.balances).reduce((a,b)=>a+(Number(b)||0),0);
+
+  const totalBalance = () => Object.values(state.balances).reduce((sum, value) => sum + (Number(value) || 0), 0);
 
   function renderAccountFields() {
-    $("accountFields").innerHTML = accountInfo.map(([key,name,note]) => `
+    $("accountFields").innerHTML = accountInfo.map(([key, name, note]) => `
       <div class="account-row">
         <div><div class="account-name">${name}</div><div class="account-note">${note}</div></div>
-        <input aria-label="${name} balance" data-account="${key}" type="number" min="0" step="100" value="${state.balances[key]||0}">
+        <input aria-label="${name} balance" data-account="${key}" type="number" min="0" step="100" value="${Number(state.balances[key]) || 0}">
       </div>`).join("");
   }
-  function readAccountFields() {
-    document.querySelectorAll("[data-account]").forEach(el => state.balances[el.dataset.account] = Math.max(0,Number(el.value)||0));
-  }
-  function readAssumptions() {
-    ["currentAge","retirementAge","annualReturn","annualContribution","inflation","retirementSpending","withdrawalRate","socialSecurity","ssStartAge"].forEach(id => {
-      state[id] = Number($(id).value);
+
+  function readAccountFields(normalize) {
+    let changed = false;
+    document.querySelectorAll("[data-account]").forEach(el => {
+      const raw = el.value.trim();
+      const parsed = raw === "" ? 0 : Math.max(0, Number(raw) || 0);
+      state.balances[el.dataset.account] = parsed;
+      if (normalize && el.value !== String(parsed)) {
+        el.value = String(parsed);
+        changed = true;
+      }
     });
-    state.currentAge = Math.min(100,Math.max(18,state.currentAge||18));
-    state.retirementAge = Math.min(100,Math.max(state.currentAge,state.retirementAge||state.currentAge));
-    state.annualReturn = Math.min(30,Math.max(-20,state.annualReturn||0));
-    state.inflation = Math.min(20,Math.max(0,state.inflation||0));
-    state.withdrawalRate = Math.min(15,Math.max(0,state.withdrawalRate||0));
+    return changed;
   }
+
   function fillAssumptions() {
-    ["currentAge","retirementAge","annualReturn","annualContribution","inflation","retirementSpending","withdrawalRate","socialSecurity","ssStartAge"].forEach(id => $(id).value=state[id]);
-    $("incomeInflation").value=state.inflation;
+    ASSUMPTION_IDS.forEach(id => { $(id).value = state[id]; });
   }
-  function projection() {
-    const years = Math.max(0,state.retirementAge-state.currentAge);
-    const r = state.annualReturn/100, inf = state.inflation/100;
-    let balance = totalBalance(), rows = [];
-    rows.push({age:state.currentAge,start:balance,contrib:0,growth:0,end:balance,real:balance});
-    for(let y=1;y<=years;y++) {
-      const start=balance, contrib=Math.max(0,state.annualContribution), growth=start*r;
-      balance=Math.max(0,start+growth+contrib);
-      rows.push({age:state.currentAge+y,start,contrib,growth,end:balance,real:balance/Math.pow(1+inf,y)});
+
+  function readForm() {
+    const errors = [];
+    const warnings = [];
+    const values = {};
+
+    const read = (id, min, max, options) => {
+      const opts = options || {};
+      const el = $(id);
+      const raw = el.value.trim();
+      const label = FIELD_LABELS[id];
+      if (raw === "") {
+        if (REQUIRED_FIELDS.has(id)) {
+          errors.push(`${label} is required.`);
+          return null;
+        }
+        values[id] = 0;
+        return 0;
+      }
+      const n = Number(raw);
+      if (!Number.isFinite(n)) {
+        errors.push(`${label} must be a number.`);
+        return null;
+      }
+      let result = n;
+      if (opts.integer && !Number.isInteger(n)) {
+        result = Math.round(n);
+        warnings.push(`${label} was rounded to ${result}.`);
+      }
+      if (result < min || result > max) {
+        result = Math.min(max, Math.max(min, result));
+        warnings.push(`${label} was adjusted to ${result}.`);
+      }
+      el.value = String(result);
+      values[id] = result;
+      return result;
+    };
+
+    const currentAge = read("currentAge", 18, 100, { integer: true });
+    if (currentAge === null) return { errors, warnings };
+    const retirementAge = read("retirementAge", currentAge, 100, { integer: true });
+    if (retirementAge === null) return { errors, warnings };
+
+    read("annualReturn", -20, 30, {});
+    read("annualContribution", 0, Number.MAX_SAFE_INTEGER, {});
+    read("inflation", 0, 20, {});
+    read("retirementSpending", 0, Number.MAX_SAFE_INTEGER, {});
+    read("withdrawalRate", 0, 15, {});
+    read("socialSecurity", 0, Number.MAX_SAFE_INTEGER, {});
+    read("ssStartAge", 62, 70, { integer: true });
+
+    if (errors.length) return { errors, warnings };
+    return { values, errors, warnings };
+  }
+
+  function applyForm(statusId) {
+    const result = readForm();
+    if (result.errors.length) {
+      setStatus(statusId, result.errors.join(" "), "error");
+      return false;
     }
-    return rows;
+    Object.assign(state, result.values);
+    if (!saveState()) {
+      setStatus(statusId, "Updated, but this browser could not save the data.", "error");
+      return false;
+    }
+    render();
+    setStatus(statusId, result.warnings.length ? result.warnings.join(" ") : "Updated and saved.", result.warnings.length ? "warn" : "ok");
+    return true;
   }
+
+  function buildModel() {
+    const startAge = state.currentAge;
+    const retirementAge = state.retirementAge;
+    const r = state.annualReturn / 100;
+    const inf = state.inflation / 100;
+    const startBalance = totalBalance();
+    const pre = [];
+    let balance = startBalance;
+    const workYears = Math.max(0, retirementAge - startAge);
+
+    if (workYears === 0) {
+      pre.push({ age: startAge, start: balance, contribution: 0, growth: 0, end: balance, real: balance });
+    } else {
+      for (let y = 0; y < workYears; y++) {
+        const age = startAge + y;
+        const start = balance;
+        const contribution = state.annualContribution * Math.pow(1 + inf, y);
+        const growth = start * r;
+        balance = Math.max(0, start + growth + contribution);
+        pre.push({ age, start, contribution, growth, end: balance, real: balance / Math.pow(1 + inf, y) });
+      }
+    }
+
+    const retirementBalance = balance;
+    const endAge = Math.max(PLAN_END_AGE, retirementAge);
+    const retirement = [];
+
+    for (let age = retirementAge; age <= endAge; age++) {
+      const start = balance;
+      const years = age - startAge;
+      const deflator = Math.pow(1 + inf, years);
+      const spendingNominal = state.retirementSpending * deflator;
+      const ssNominal = age >= state.ssStartAge ? state.socialSecurity * deflator : 0;
+      const needed = Math.max(0, spendingNominal - ssNominal);
+      const growth = start * r;
+      const available = start + growth;
+      const withdrawal = Math.min(needed, available);
+      const unfunded = Math.max(0, needed - available);
+      const end = available - withdrawal;
+      const totalIncomeNominal = withdrawal + ssNominal;
+      retirement.push({
+        age,
+        start,
+        withdrawal,
+        ss: ssNominal,
+        totalIncomeNominal,
+        unfunded,
+        end,
+        realEnd: end / deflator,
+        totalIncomeReal: totalIncomeNominal / deflator
+      });
+      balance = end;
+    }
+
+    return { pre, retirement, retirementBalance, startBalance };
+  }
+
+  function rowsForChart(model) {
+    return state.retirementAge > state.currentAge ? [...model.pre, ...model.retirement] : model.retirement;
+  }
+
   function drawChart(rows) {
-    const canvas=$("growthChart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
-    canvas.width=Math.max(300,rect.width*dpr); canvas.height=230*dpr;
-    const ctx=canvas.getContext("2d"), w=canvas.width, h=canvas.height;
-    ctx.clearRect(0,0,w,h);
-    const pad= {l:48*dpr,r:12*dpr,t:15*dpr,b:28*dpr};
-    const max=Math.max(1,...rows.map(x=>x.end))*1.08, min=0;
-    ctx.font=`${11*dpr}px -apple-system,Arial`; ctx.strokeStyle="#e7edf5"; ctx.fillStyle="#77849a"; ctx.lineWidth=1*dpr;
-    for(let i=0;i<=4;i++){
-      const y=pad.t+(h-pad.t-pad.b)*i/4;
-      ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();
-      const v=max*(1-i/4);
-      ctx.fillText(v>=1e6?"$"+(v/1e6).toFixed(1)+"m":"$"+Math.round(v/1000)+"k",2*dpr,y+4*dpr);
+    const canvas = $("growthChart");
+    if (!canvas || !rows.length) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(300, rect.width * dpr);
+    canvas.height = 230 * dpr;
+    canvas.setAttribute("aria-label", `Projected balance from age ${rows[0].age} to age ${rows[rows.length - 1].age}, ending at ${money(rows[rows.length - 1].end)}.`);
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const pad = { l: 48 * dpr, r: 12 * dpr, t: 15 * dpr, b: 28 * dpr };
+    const max = Math.max(1, ...rows.map(row => row.end)) * 1.08;
+    const formatAxis = value => value >= 1e6
+      ? "$" + (value / 1e6).toFixed(1) + "m"
+      : value >= 1000
+        ? "$" + Math.round(value / 1000) + "k"
+        : "$" + Math.round(value);
+
+    ctx.font = `${11 * dpr}px -apple-system, Arial`;
+    ctx.strokeStyle = "#e7edf5";
+    ctx.fillStyle = "#77849a";
+    ctx.lineWidth = 1 * dpr;
+
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + (h - pad.t - pad.b) * i / 4;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(w - pad.r, y);
+      ctx.stroke();
+      ctx.fillText(formatAxis(max * (1 - i / 4)), 2 * dpr, y + 4 * dpr);
     }
-    const x=i=>pad.l+(w-pad.l-pad.r)*(rows.length<=1?0:i/(rows.length-1));
-    const y=v=>pad.t+(h-pad.t-pad.b)*(1-(v-min)/(max-min));
+
+    if (rows.every(row => row.end === 0)) {
+      ctx.fillStyle = "#77849a";
+      ctx.font = `${13 * dpr}px -apple-system, Arial`;
+      ctx.textAlign = "center";
+      ctx.fillText("No balance projected", w / 2, h / 2);
+      ctx.textAlign = "left";
+      return;
+    }
+
+    const x = index => pad.l + (w - pad.l - pad.r) * (rows.length <= 1 ? 0 : index / (rows.length - 1));
+    const y = value => pad.t + (h - pad.t - pad.b) * (1 - value / max);
+
+    const retirementIndex = rows.findIndex(row => row.age >= state.retirementAge);
+    if (retirementIndex > 0) {
+      const xRetirement = x(retirementIndex);
+      ctx.save();
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.strokeStyle = "#8a97a8";
+      ctx.beginPath();
+      ctx.moveTo(xRetirement, pad.t);
+      ctx.lineTo(xRetirement, h - pad.b);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#5b6b80";
+      ctx.fillText("Retire", Math.min(xRetirement + 4 * dpr, w - pad.r - 40 * dpr), pad.t + 12 * dpr);
+    }
+
     ctx.beginPath();
-    rows.forEach((row,i)=>i?ctx.lineTo(x(i),y(row.end)):ctx.moveTo(x(i),y(row.end)));
-    ctx.strokeStyle="#2864dc";ctx.lineWidth=3*dpr;ctx.stroke();
-    ctx.lineTo(x(rows.length-1),h-pad.b);ctx.lineTo(x(0),h-pad.b);ctx.closePath();
-    ctx.fillStyle="rgba(40,100,220,.10)";ctx.fill();
-    ctx.fillStyle="#77849a";ctx.fillText("Age "+rows[0].age,pad.l,h-7*dpr);
-    const last="Age "+rows[rows.length-1].age;ctx.fillText(last,Math.max(pad.l,w-pad.r-55*dpr),h-7*dpr);
+    rows.forEach((row, index) => {
+      if (index === 0) ctx.moveTo(x(index), y(row.end));
+      else ctx.lineTo(x(index), y(row.end));
+    });
+    ctx.strokeStyle = "#2864dc";
+    ctx.lineWidth = 3 * dpr;
+    ctx.stroke();
+    ctx.lineTo(x(rows.length - 1), h - pad.b);
+    ctx.lineTo(x(0), h - pad.b);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(40,100,220,.10)";
+    ctx.fill();
+
+    ctx.fillStyle = "#77849a";
+    if (rows.length === 1) {
+      ctx.textAlign = "center";
+      ctx.fillText("Age " + rows[0].age, w / 2, h - 7 * dpr);
+    } else {
+      ctx.textAlign = "left";
+      ctx.fillText("Age " + rows[0].age, pad.l, h - 7 * dpr);
+      if (rows.length > 2) {
+        const middle = Math.floor(rows.length / 2);
+        ctx.textAlign = "center";
+        ctx.fillText("Age " + rows[middle].age, x(middle), h - 7 * dpr);
+      }
+      ctx.textAlign = "right";
+      ctx.fillText("Age " + rows[rows.length - 1].age, w - pad.r, h - 7 * dpr);
+    }
   }
+
   function render() {
-    const rows=projection(), total=totalBalance(), years=rows.length-1, final=rows[rows.length-1].end;
-    $("totalNow").textContent=money(total);
-    $("atRetirement").textContent=money(final);
-    $("yearsLeft").textContent=years;
-    const factor=Math.pow(1+state.inflation/100,years), real=rows[rows.length-1].real;
-    $("retireAgeLabel").textContent="At age "+state.retirementAge+" · "+money(real)+" in today's dollars";
-    const entries=accountInfo.map(([key,name],i)=>({key,name,value:state.balances[key]||0,color:colors[i]}));
-    $("allocationBar").innerHTML=entries.map(e=>`<span style="width:${total?e.value/total*100:0}%;background:${e.color}"></span>`).join("");
-    $("allocationLegend").innerHTML=entries.map(e=>`<span><i class="dot" style="background:${e.color}"></i>${e.name}: ${total?(e.value/total*100).toFixed(1):"0.0"}%</span>`).join("");
-    $("allocationTotal").textContent=money(total);
-    $("accountMix").innerHTML=entries.map(e=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px"><span><i class="dot" style="background:${e.color}"></i>${e.name}</span><strong>${money(e.value)}</strong></div>`).join("");
-    $("projectionRows").innerHTML=rows.map(row=>`<tr><td>${row.age}</td><td>${money(row.start)}</td><td>${money(row.contrib)}</td><td>${money(row.growth)}</td><td><strong>${money(row.end)}</strong></td><td>${money(row.real)}</td></tr>`).join("");
-    const portfolio=real*state.withdrawalRate/100, ss=state.retirementAge>=state.ssStartAge?state.socialSecurity:0;
-    $("portfolioIncome").textContent=money(portfolio);$("ssIncome").textContent=money(ss);
-    $("ssStatus").textContent=ss?"Included at retirement age "+state.retirementAge:"Not included before age "+state.ssStartAge;
-    $("totalIncome").textContent=money(portfolio+ss);
-    $("incomeEstimate").textContent=money(portfolio+ss);
-    $("portfolioFuture").textContent="First year · "+money(portfolio*factor)+" in future dollars";
-    $("totalFuture").textContent="Before taxes · "+money((portfolio+ss)*factor)+" in future dollars";
-    $("gapNote").textContent="Spending at retirement: "+money(state.retirementSpending*factor)+" in future dollars";
-    const gap=portfolio+ss-state.retirementSpending;
-    $("incomeGap").textContent=(gap>=0?"+":"")+money(gap);
-    $("incomeGap").className="metric "+(gap>=0?"positive":"negative");
-    drawChart(rows);
+    const model = buildModel();
+    lastModel = model;
+    const total = model.startBalance;
+    const retirementBalance = model.retirementBalance;
+    const years = Math.max(0, state.retirementAge - state.currentAge);
+    const inflationFactor = Math.pow(1 + state.inflation / 100, years);
+    const retirementReal = retirementBalance / inflationFactor;
+
+    $("totalNow").textContent = money(total);
+    $("atRetirement").textContent = money(retirementBalance);
+    $("yearsLeft").textContent = String(years);
+    $("retireAgeLabel").textContent = `At age ${state.retirementAge} · ${money(retirementReal)} in today's dollars`;
+
+    const entries = accountInfo.map(([key, name], index) => ({
+      key,
+      name,
+      value: state.balances[key] || 0,
+      color: colors[index]
+    }));
+
+    $("allocationBar").innerHTML = entries.map(entry =>
+      `<span style="width:${total ? (entry.value / total) * 100 : 0}%;background:${entry.color}"></span>`
+    ).join("");
+    $("allocationLegend").innerHTML = entries.map(entry =>
+      `<span><i class="dot" style="background:${entry.color}"></i>${entry.name}: ${total ? ((entry.value / total) * 100).toFixed(1) : "0.0"}%</span>`
+    ).join("");
+    $("allocationTotal").textContent = money(total);
+    $("accountMix").innerHTML = entries.map(entry =>
+      `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px"><span><i class="dot" style="background:${entry.color}"></i>${entry.name}</span><strong>${money(entry.value)}</strong></div>`
+    ).join("");
+
+    $("projectionRows").innerHTML = model.pre.map(row =>
+      `<tr><td>${row.age}</td><td>${money(row.start)}</td><td>${money(row.contribution)}</td><td>${money(row.growth)}</td><td><strong>${money(row.end)}</strong></td><td>${money(row.real)}</td></tr>`
+    ).join("");
+
+    const firstRetirement = model.retirement[0];
+    const lastRetirement = model.retirement[model.retirement.length - 1];
+    const portfolioIncome = retirementReal * state.withdrawalRate / 100;
+    const ssEligible = state.socialSecurity > 0 && state.retirementAge >= state.ssStartAge;
+    const ssIncome = ssEligible ? state.socialSecurity : 0;
+    const totalIncome = portfolioIncome + ssIncome;
+
+    $("portfolioIncome").textContent = money(portfolioIncome);
+    $("ssIncome").textContent = money(ssIncome);
+    $("ssStatus").textContent = state.socialSecurity <= 0
+      ? "Enter an annual benefit amount"
+      : ssEligible
+        ? `Included from age ${state.ssStartAge}`
+        : `Starts at age ${state.ssStartAge}`;
+    $("totalIncome").textContent = money(totalIncome);
+    $("incomeEstimate").textContent = money(totalIncome);
+    $("portfolioFuture").textContent = `First year · ${money(portfolioIncome * inflationFactor)} in future dollars`;
+    $("totalFuture").textContent = `Before taxes · ${money(totalIncome * inflationFactor)} in future dollars`;
+
+    if (state.retirementSpending === 0) {
+      $("incomeGap").textContent = "—";
+      $("incomeGap").className = "metric";
+      $("gapNote").textContent = "Enter annual retirement spending to compare income.";
+    } else {
+      const gap = totalIncome - state.retirementSpending;
+      $("incomeGap").textContent = (gap >= 0 ? "+" : "") + money(gap);
+      $("incomeGap").className = "metric " + (gap >= 0 ? "positive" : "negative");
+      $("gapNote").textContent = `Spending at retirement: ${money(state.retirementSpending)} in today's dollars`;
+    }
+
+    $("retAtRetirement").textContent = money(retirementBalance);
+    $("retAtRetirementSub").textContent = `At age ${state.retirementAge} · ${money(retirementReal)} in today's dollars`;
+    $("retFirstIncome").textContent = money(firstRetirement.totalIncomeReal);
+    $("retFirstIncomeSub").textContent = `At age ${firstRetirement.age} · withdrawal + Social Security`;
+    $("retLastAge").textContent = String(lastRetirement.age);
+    $("retLastIncome").textContent = money(lastRetirement.totalIncomeReal);
+    $("retLastIncomeSub").textContent = `At age ${lastRetirement.age}`;
+
+    const exhaustedRow = model.retirement.find(row => row.end === 0 && row.unfunded > 0);
+    const exhaustedAge = exhaustedRow ? exhaustedRow.age : null;
+    if (exhaustedRow) {
+      $("retOutlook").textContent = `Exhausted at age ${exhaustedRow.age}`;
+      const unfundedReal = exhaustedRow.unfunded / Math.pow(1 + state.inflation / 100, exhaustedRow.age - state.currentAge);
+      $("retOutlookSub").textContent = `Unfunded from that age: ${money(unfundedReal)} per year in today's dollars`;
+    } else if (state.retirementAge > PLAN_END_AGE) {
+      $("retOutlook").textContent = `Through age ${lastRetirement.age}`;
+      $("retOutlookSub").textContent = "No exhaustion projected";
+    } else {
+      $("retOutlook").textContent = `Last through age ${lastRetirement.age}`;
+      $("retOutlookSub").textContent = `Surplus at ${lastRetirement.age}: ${money(lastRetirement.realEnd)} in today's dollars`;
+    }
+
+    $("retirementRows").innerHTML = model.retirement.map(row => {
+      const isExhausted = exhaustedAge !== null && row.age === exhaustedAge;
+      return `<tr${isExhausted ? ' class="exhausted"' : ""}>
+        <td>${row.age}</td>
+        <td>${money(row.start)}</td>
+        <td>${money(row.withdrawal)}</td>
+        <td>${money(row.ss)}</td>
+        <td>${money(row.totalIncomeNominal)}</td>
+        <td>${money(row.unfunded)}</td>
+        <td><strong>${money(row.end)}</strong></td>
+        <td>${money(row.realEnd)}</td>
+      </tr>`;
+    }).join("");
+
+    if ($("dashboard").classList.contains("active")) drawChart(rowsForChart(model));
   }
-  function syncAndRender() { readAccountFields(); readAssumptions(); saveState(); render(); }
-  document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{
-    document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b===btn));
-    document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===btn.dataset.tab));
-    if(btn.dataset.tab==="dashboard") render();
-  }));
-  $("saveAccounts").addEventListener("click",()=>{readAccountFields();saveState();render();alert("Balances saved on this device.");});
-  $("resetAccounts").addEventListener("click",()=>{
-    if(confirm("Reset all account balances to zero?")){state.balances={...defaults.balances};saveState();renderAccountFields();render();}
+
+  function activateTab(name) {
+    document.querySelectorAll(".tab").forEach(btn => {
+      const active = btn.dataset.tab === name;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+      btn.tabIndex = active ? 0 : -1;
+    });
+    document.querySelectorAll(".panel").forEach(panel => {
+      panel.classList.toggle("active", panel.id === name);
+    });
+    render();
+  }
+
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+  tabs.forEach((btn, index) => {
+    btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+    btn.addEventListener("keydown", event => {
+      if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      let nextIndex;
+      if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") nextIndex = 0;
+      else nextIndex = tabs.length - 1;
+      const next = tabs[nextIndex];
+      next.focus();
+      activateTab(next.dataset.tab);
+    });
   });
-  $("updateProjection").addEventListener("click",()=>{syncAndRender();fillAssumptions();});
-  $("updateIncome").addEventListener("click",()=>{$("inflation").value=$("incomeInflation").value;syncAndRender();fillAssumptions();});
-  window.addEventListener("resize",()=>{if($("dashboard").classList.contains("active"))drawChart(projection());});
-  fillAssumptions();renderAccountFields();render();
+
+  $("saveAccounts").addEventListener("click", () => {
+    readAccountFields(true);
+    if (!saveState()) {
+      setStatus("accountStatus", "Could not save balances. Check available storage.", "error");
+      return;
+    }
+    accountDirty = false;
+    render();
+    setStatus("accountStatus", "Balances saved on this device.", "ok");
+  });
+
+  $("resetAccounts").addEventListener("click", () => {
+    if (!confirm("Reset all account balances to zero?")) return;
+    state.balances = { ...defaults.balances };
+    if (!saveState()) {
+      setStatus("accountStatus", "Could not save the reset. Check available storage.", "error");
+      return;
+    }
+    renderAccountFields();
+    render();
+    setStatus("accountStatus", "Balances reset to zero.", "ok");
+  });
+
+  $("updateProjection").addEventListener("click", () => applyForm("projectionStatus"));
+  $("updateIncome").addEventListener("click", () => applyForm("incomeStatus"));
+  $("goRetirement").addEventListener("click", () => activateTab("retirement"));
+
+  document.addEventListener("change", event => {
+    if (event.target.matches("[data-account]")) {
+      readAccountFields(true);
+      const saved = saveState();
+      if (saved) {
+        accountDirty = false;
+        render();
+        setStatus("accountStatus", "Balances saved on this device.", "ok");
+      } else {
+        setStatus("accountStatus", "Could not save balances. Check available storage.", "error");
+      }
+      return;
+    }
+    if (ASSUMPTION_IDS.includes(event.target.id)) {
+      const card = event.target.closest(".card");
+      const status = card ? card.querySelector(".status[id]") : null;
+      applyForm(status ? status.id : "projectionStatus");
+    }
+  });
+
+  document.addEventListener("input", event => {
+    if (event.target.matches("[data-account]")) {
+      accountDirty = true;
+      setStatus("accountStatus", "Unsaved changes.", "warn");
+    }
+  });
+
+  window.addEventListener("beforeunload", event => {
+    if (accountDirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if ($("dashboard").classList.contains("active") && lastModel) drawChart(rowsForChart(lastModel));
+  });
+
+  $("exportData").addEventListener("click", () => {
+    const payload = JSON.stringify({ app: "retirement-planner", version: 2, savedAt: new Date().toISOString(), state }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "retirement-planner-backup.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setStatus("accountStatusBackup", "Backup downloaded.", "ok");
+  });
+
+  $("importData").addEventListener("click", () => $("importFile").click());
+
+  $("importFile").addEventListener("change", () => {
+    const file = $("importFile").files && $("importFile").files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (parsed && parsed.app && parsed.app !== "retirement-planner") throw new Error("Not a backup");
+        const incoming = parsed && parsed.state ? parsed.state : parsed;
+        if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) throw new Error("Invalid backup");
+        if (!confirm("Replace your current data with this backup?")) return;
+        state = sanitizeState(incoming);
+        if (!saveState()) throw new Error("Save failed");
+        fillAssumptions();
+        renderAccountFields();
+        render();
+        setStatus("accountStatusBackup", "Backup imported.", "ok");
+      } catch (e) {
+        setStatus("accountStatusBackup", "That file could not be imported. Use a backup from this app.", "error");
+      }
+    };
+    reader.readAsText(file);
+    $("importFile").value = "";
+  });
+
+  $("loadExample").addEventListener("click", () => {
+    if (!confirm("Replace current data with example values?")) return;
+    state = sanitizeState(example);
+    if (!saveState()) {
+      setStatus("accountStatusBackup", "Could not save the example data. Check available storage.", "error");
+      return;
+    }
+    fillAssumptions();
+    renderAccountFields();
+    render();
+    setStatus("accountStatusBackup", "Example data loaded.", "ok");
+  });
+
+  $("resetAll").addEventListener("click", () => {
+    if (!confirm("Reset all data and assumptions to defaults?")) return;
+    state = sanitizeState(null);
+    if (!saveState()) {
+      setStatus("accountStatusBackup", "Could not save the reset. Check available storage.", "error");
+      return;
+    }
+    fillAssumptions();
+    renderAccountFields();
+    render();
+    setStatus("accountStatusBackup", "All data reset to defaults.", "ok");
+  });
+
+  fillAssumptions();
+  renderAccountFields();
+  render();
+  if (storageError) setStatus("accountStatus", "Saved data was unreadable, so default values were loaded.", "warn");
 })();
 </script>
 </body>
